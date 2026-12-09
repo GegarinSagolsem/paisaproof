@@ -45,7 +45,7 @@ The admin user is created on first start from `ADMIN_PASSWORD` (default `change-
 ## Tests
 
 ```bash
-./mvnw test      # 46 unit tests (JUnit 5 + Mockito), no Docker needed
+./mvnw test      # 49 unit tests (JUnit 5 + Mockito), no Docker needed
 ./mvnw verify    # + 17 integration tests against real MySQL and MongoDB in Testcontainers
 ```
 
@@ -67,9 +67,11 @@ Errors are RFC 9457 problem responses with a stable `code` (`INSUFFICIENT_FUNDS`
 
 ## Deploy
 
-- `Jenkinsfile`: unit tests, integration tests, Docker image, `kubectl apply` + rolling update on `main`, with `rollout undo` on failure.
+- `Jenkinsfile`: unit tests, integration tests, Docker image, `kubectl apply` + rolling update on `main`, with `rollout undo` on failure. Run end to end on a local Jenkins + kind cluster: all stages green, 66 tests reported ([how](ci/jenkins/README.md)).
 - `.github/workflows/ci.yml`: the same tests and image build on every push and pull request.
-- `k8s/`: namespace, secret (local demo values), MySQL and MongoDB with persistent volumes, and the API as 2 replicas with startup, liveness and readiness probes, a non-root security context and a zero-downtime rolling update.
+- `k8s/`: namespace, secret (local demo values), MySQL and MongoDB with persistent volumes, and the API as 2 replicas with an init container that waits for MySQL, startup/liveness/readiness probes, a non-root security context and a zero-downtime rolling update. Deployed to a kind cluster; `scripts/demo.sh` passes against it.
+
+Deploying 2 replicas found a real bug: both pods saw no admin user on first start and both inserted one; the unique constraint kept the data right, but the losing pod crashed. Startup now treats that as "already created" (`AdminBootstrapTest`).
 
 ## Project layout
 

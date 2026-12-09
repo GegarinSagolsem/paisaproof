@@ -1,0 +1,39 @@
+# Local stack: `docker compose up --build`, then the API is on http://localhost:8080
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: paisaproof
+      MYSQL_USER: paisaproof
+      MYSQL_PASSWORD: paisaproof
+      MYSQL_ROOT_PASSWORD: root-local-only
+    healthcheck:
+      # TCP, not the socket: during first-run init MySQL answers on the socket before it accepts connections.
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1"]
+      interval: 5s
+      retries: 20
+    volumes: [mysql-data:/var/lib/mysql]
+
+  mongo:
+    image: mongo:7.0
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.runCommand('ping').ok"]
+      interval: 5s
+      retries: 20
+    volumes: [mongo-data:/data/db]
+
+  app:
+    build: .
+    restart: on-failure
+    ports: ["8080:8080"]
+    environment:
+      DB_URL: jdbc:mysql://mysql:3306/paisaproof
+      MONGO_URI: mongodb://mongo:27017/paisaproof
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-change-me-local-admin}
+    depends_on:
+      mysql: {condition: service_healthy}
+      mongo: {condition: service_healthy}
+
+volumes:
+  mysql-data:
+  mongo-data:

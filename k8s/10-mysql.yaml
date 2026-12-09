@@ -1,0 +1,42 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: mysql-data, namespace: paisaproof}
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: {requests: {storage: 1Gi}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: mysql, namespace: paisaproof}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: mysql}}
+  template:
+    metadata: {labels: {app: mysql}}
+    spec:
+      containers:
+        - name: mysql
+          image: mysql:8.4
+          ports: [{containerPort: 3306}]
+          env:
+            - {name: MYSQL_DATABASE, value: paisaproof}
+            - {name: MYSQL_USER, value: paisaproof}
+            - name: MYSQL_PASSWORD
+              valueFrom: {secretKeyRef: {name: paisaproof-secrets, key: DB_PASSWORD}}
+            - name: MYSQL_ROOT_PASSWORD
+              valueFrom: {secretKeyRef: {name: paisaproof-secrets, key: MYSQL_ROOT_PASSWORD}}
+          readinessProbe:
+            exec: {command: ["mysqladmin", "ping", "-h", "127.0.0.1"]}
+            periodSeconds: 5
+          volumeMounts: [{name: data, mountPath: /var/lib/mysql}]
+      volumes:
+        - name: data
+          persistentVolumeClaim: {claimName: mysql-data}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: mysql, namespace: paisaproof}
+spec:
+  selector: {app: mysql}
+  ports: [{port: 3306}]

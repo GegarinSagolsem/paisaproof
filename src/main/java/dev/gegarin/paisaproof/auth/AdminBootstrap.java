@@ -5,6 +5,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
@@ -33,7 +34,12 @@ class AdminBootstrap implements ApplicationRunner {
         if (password.isBlank() || users.existsByUsername(username)) {
             return;
         }
-        users.save(new AppUser(username, passwords.encode(password), Role.ADMIN));
-        log.info("Created admin user '{}'", username);
+        try {
+            users.saveAndFlush(new AppUser(username, passwords.encode(password), Role.ADMIN));
+            log.info("Created admin user '{}'", username);
+        } catch (DataIntegrityViolationException e) {
+            // Several replicas start at once: the unique username constraint lets exactly one create it.
+            log.info("Admin user '{}' was created by another instance", username);
+        }
     }
 }

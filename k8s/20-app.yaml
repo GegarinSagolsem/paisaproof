@@ -10,6 +10,11 @@ spec:
   template:
     metadata: {labels: {app: paisaproof}}
     spec:
+      initContainers:
+        # Start the app only once MySQL accepts connections, instead of crash-looping until it does.
+        - name: wait-for-mysql
+          image: busybox:1.37
+          command: ["sh", "-c", "until nc -z -w 2 mysql 3306; do echo waiting for mysql; sleep 2; done"]
       containers:
         - name: app
           image: paisaproof:latest
